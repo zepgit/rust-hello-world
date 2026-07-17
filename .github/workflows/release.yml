@@ -1,0 +1,121 @@
+name: Release binaries
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Linux x86_64
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            asset: rust-hello-world-linux-x86_64.tar.gz
+          - platform: Linux ARM64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            asset: rust-hello-world-linux-aarch64.tar.gz
+          - platform: Windows x86_64
+            runner: windows-2025
+            target: x86_64-pc-windows-msvc
+            asset: rust-hello-world-windows-x86_64.zip
+          - platform: Windows ARM64
+            runner: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            asset: rust-hello-world-windows-aarch64.zip
+          - platform: macOS Intel
+            runner: macos-15-intel
+            target: x86_64-apple-darwin
+            asset: rust-hello-world-macos-x86_64.tar.gz
+          - platform: macOS Apple Silicon
+            runner: macos-15
+            target: aarch64-apple-darwin
+            asset: rust-hello-world-macos-aarch64.tar.gz
+
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Install Rust target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Build release binary
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Verify output on Unix
+        if: runner.os != 'Windows'
+        shell: bash
+        run: test "$(target/${{ matrix.target }}/release/rust-hello-world --no-pause)" = "Hello, world!"
+
+      - name: Package Unix binary
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          mkdir package
+          cp "target/${{ matrix.target }}/release/rust-hello-world" package/
+          tar -czf "${{ matrix.asset }}" -C package rust-hello-world
+
+      - name: Verify output on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $output = & "target/${{ matrix.target }}/release/rust-hello-world.exe" --no-pause
+          if ($output -ne "Hello, world!") {
+            throw "Unexpected output: $output"
+          }
+
+      - name: Package Windows binary
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path package | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/rust-hello-world.exe" package/
+          Compress-Archive -Path package/rust-hello-world.exe -DestinationPath "${{ matrix.asset }}"
+
+      - name: Upload packaged binary
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download packaged binaries
+        uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate SHA-256 checksums
+        shell: bash
+        run: |
+          cd dist
+          sha256sum rust-hello-world-* > SHA256SUMS
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "Rust Hello World $GITHUB_REF_NAME" \
+            --generate-notes
