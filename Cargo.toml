@@ -1,6 +1,6 @@
 [package]
 name = "rust-hello-world"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "A minimal Hello World program written in Rust"
 license = "MIT"

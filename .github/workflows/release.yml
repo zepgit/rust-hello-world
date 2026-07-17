@@ -57,7 +57,7 @@ jobs:
       - name: Verify output on Unix
         if: runner.os != 'Windows'
         shell: bash
-        run: test "$(target/${{ matrix.target }}/release/rust-hello-world)" = "Hello, world!"
+        run: test "$(target/${{ matrix.target }}/release/rust-hello-world --no-pause)" = "Hello, world!"
 
       - name: Package Unix binary
         if: runner.os != 'Windows'
@@ -71,7 +71,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $output = & "target/${{ matrix.target }}/release/rust-hello-world.exe"
+          $output = & "target/${{ matrix.target }}/release/rust-hello-world.exe" --no-pause
           if ($output -ne "Hello, world!") {
             throw "Unexpected output: $output"
           }

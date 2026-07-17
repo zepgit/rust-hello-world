@@ -27,4 +27,4 @@ jobs:
 
       - name: Verify output
         shell: bash
-        run: test "$(cargo run --quiet)" = "Hello, world!"
+        run: test "$(cargo run --quiet -- --no-pause)" = "Hello, world!"

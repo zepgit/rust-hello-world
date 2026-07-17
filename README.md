@@ -23,6 +23,12 @@ Download the latest prebuilt executable for your platform:
 cargo run
 ```
 
+When launched interactively, the program waits for Enter so its window stays open. To exit immediately, use:
+
+```bash
+cargo run -- --no-pause
+```
+
 Expected output:
 
 ```text
